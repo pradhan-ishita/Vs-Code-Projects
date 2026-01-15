@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Interactive Linear Regression Model</title>
+
+<style>
+body {
+    margin: 0;
+    background: #0f172a;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+#container {
+    width: 100vw;
+    height: 100vh;
+    padding: 20px;
+}
+
+#controls {
+    background: rgba(15, 23, 42, 0.95);
+    padding: 20px;
+    border-radius: 10px;
+    width: 380px;
+}
+
+label {
+    display: block;
+    margin-top: 10px;
+}
+
+input {
+    width: 100%;
+    padding: 6px;
+    margin-top: 4px;
+    border-radius: 5px;
+    border: none;
+}
+
+button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px;
+    background: #22c55e;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #16a34a;
+}
+
+pre {
+    background: #020617;
+    padding: 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+<div id="container">
+    <div id="controls">
+        <h2>Linear Regression Model</h2>
+
+        <p><b>Dataset (5 samples)</b></p>
+        <pre>
+X1     X2      Y
+0.676  0.461  1.137
+0.420  0.166  0.586
+0.438  0.356  0.794
+0.266  0.0596 0.3256
+0.618  0.443  1.061
+        </pre>
+
+        <button onclick="trainModel()">Train Model</button>
+
+        <div id="modelInfo"></div>
+
+        <h3>Predict New Value</h3>
+        <label>X1</label>
+        <input id="x1" type="number" step="0.01" value="0.7">
+
+        <label>X2</label>
+        <input id="x2" type="number" step="0.01" value="0.5">
+
+        <button onclick="predict()">Predict Y</button>
+
+        <div id="prediction"></div>
+    </div>
+</div>
+
+<script>
+// =======================
+// Dataset
+// =======================
+const X1 = [0.676, 0.420, 0.438, 0.266, 0.618];
+const X2 = [0.461, 0.166, 0.356, 0.0596, 0.443];
+const Y  = [1.137, 0.586, 0.794, 0.3256, 1.061];
+
+// Model parameters
+let b0 = 0, b1 = 0, b2 = 0;
+
+// =======================
+// Train Linear Regression
+// =======================
+function trainModel() {
+    const n = Y.length;
+
+    let sumX1 = 0, sumX2 = 0, sumY = 0;
+    let sumX1Y = 0, sumX2Y = 0;
+    let sumX1X1 = 0, sumX2X2 = 0;
+
+    for (let i = 0; i < n; i++) {
+        sumX1 += X1[i];
+        sumX2 += X2[i];
+        sumY += Y[i];
+        sumX1Y += X1[i] * Y[i];
+        sumX2Y += X2[i] * Y[i];
+        sumX1X1 += X1[i] * X1[i];
+        sumX2X2 += X2[i] * X2[i];
+    }
+
+    // Coefficients (simplified normal equation)
+    b1 = (n * sumX1Y - sumX1 * sumY) / (n * sumX1X1 - sumX1 ** 2);
+    b2 = (n * sumX2Y - sumX2 * sumY) / (n * sumX2X2 - sumX2 ** 2);
+    b0 = (sumY / n) - b1 * (sumX1 / n) - b2 * (sumX2 / n);
+
+    // Evaluation
+    let mse = 0;
+    let ssTot = 0;
+    let ssRes = 0;
+    const meanY = sumY / n;
+
+    for (let i = 0; i < n; i++) {
+        const yPred = b0 + b1 * X1[i] + b2 * X2[i];
+        mse += (Y[i] - yPred) ** 2;
+        ssRes += (Y[i] - yPred) ** 2;
+        ssTot += (Y[i] - meanY) ** 2;
+    }
+
+    mse /= n;
+    const r2 = 1 - (ssRes / ssTot);
+
+    document.getElementById("modelInfo").innerHTML = `
+        <h3>Model Performance</h3>
+        <pre>
+Intercept (b0) : ${b0.toFixed(6)}
+X1 Coefficient : ${b1.toFixed(6)}
+X2 Coefficient : ${b2.toFixed(6)}
+
+MSE            : ${mse.toFixed(6)}
+R² Score       : ${r2.toFixed(6)}
+        </pre>
+    `;
+}
+
+// =======================
+// Predict New Sample
+// =======================
+function predict() {
+    const x1 = parseFloat(document.getElementById("x1").value);
+    const x2 = parseFloat(document.getElementById("x2").value);
+
+    const yPred = b0 + b1 * x1 + b2 * x2;
+
+    document.getElementById("prediction").innerHTML = `
+        <h3>Prediction Result</h3>
+        <pre>
+Input:
+X1 = ${x1}
+X2 = ${x2}
+
+Predicted Y = ${yPred.toFixed(6)}
+        </pre>
+    `;
+}
+</script>
+</body>
+</html>

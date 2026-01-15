@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Atomic Structure & Covalent Bond Explorer</title>
+
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        background: #0d1117;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        user-select: none;
+        color: white;
+        overflow: hidden;
+    }
+
+    .scene {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        background-image: radial-gradient(#1f2937 1px, transparent 1px);
+        background-size: 30px 30px;
+    }
+
+    /* ===== ATOM ===== */
+    .atom {
+        position: absolute;
+        width: 140px;
+        height: 140px;
+        cursor: grab;
+        transition: transform 0.2s;
+        z-index: 2;
+    }
+
+    .atom:active { cursor: grabbing; transform: scale(1.05); }
+
+    .shell {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border: 2px dashed rgba(255, 255, 0, 0.3);
+        border-radius: 50%;
+    }
+
+    .nucleus {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        background: radial-gradient(circle at 30% 30%, #ff5e5e, #8b0000);
+        border-radius: 50%;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 20px rgba(255, 0, 0, 0.4);
+        font-size: 1.2rem;
+    }
+
+    /* ===== ELECTRON ===== */
+    .electron {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        background: #fff176;
+        border-radius: 50%;
+        box-shadow: 0 0 12px #fff176;
+        z-index: 3;
+    }
+
+    /* ===== BOND ===== */
+    .bond {
+        position: absolute;
+        height: 4px;
+        background: linear-gradient(90deg, #4caf50, #81c784);
+        border-radius: 10px;
+        transform-origin: 0 50%;
+        pointer-events: none;
+        z-index: 1;
+        opacity: 0.8;
+    }
+
+    /* ===== CONTROLS ===== */
+    .controls {
+        position: absolute;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(17, 24, 39, 0.8);
+        padding: 15px 25px;
+        border-radius: 50px;
+        border: 1px solid #374151;
+        display: flex;
+        gap: 10px;
+        backdrop-filter: blur(5px);
+    }
+
+    select, button {
+        padding: 10px 15px;
+        border-radius: 8px;
+        border: none;
+        background: #374151;
+        color: white;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    button:hover { background: #4b5563; }
+    #addAtom { background: #2563eb; }
+    #addAtom:hover { background: #3b82f6; }
+
+    /* ===== INFO PANEL ===== */
+    .info {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 280px;
+        background: rgba(17, 24, 39, 0.9);
+        border-radius: 15px;
+        padding: 20px;
+        border: 1px solid #4b5563;
+        display: none;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+
+    .info h3 { margin: 0 0 15px 0; color: #facc15; text-align: center; border-bottom: 1px solid #374151; padding-bottom: 10px; }
+    .info table { width: 100%; border-collapse: collapse; }
+    .info td { padding: 8px 0; border-bottom: 1px solid #1f2937; }
+    .info td:first-child { color: #93c5fd; font-weight: bold; }
+    .info td:last-child { text-align: right; }
+</style>
+</head>
+
+<body>
+
+<div class="scene" id="scene">
+    <div class="info" id="info"></div>
+
+    <div class="controls">
+        <select id="elementSelect"></select>
+        <button id="addAtom">Add Atom</button>
+        <button id="removeAtom">Remove Last</button>
+        <button id="infoBtn">Toggle Info</button>
+    </div>
+</div>
+
+<script>
+/* ===== ELEMENT DATA ===== */
+const elements = [
+ {Z:1,sym:"H",name:"Hydrogen",mass:1.008,p:1,n:0,valence:1},{Z:2,sym:"He",name:"Helium",mass:4.003,p:2,n:2,valence:2},
+ {Z:3,sym:"Li",name:"Lithium",mass:6.94,p:3,n:4,valence:1},{Z:4,sym:"Be",name:"Beryllium",mass:9.012,p:4,n:5,valence:2},
+ {Z:5,sym:"B",name:"Boron",mass:10.81,p:5,n:6,valence:3},{Z:6,sym:"C",name:"Carbon",mass:12.011,p:6,n:6,valence:4},
+ {Z:7,sym:"N",name:"Nitrogen",mass:14.007,p:7,n:7,valence:5},{Z:8,sym:"O",name:"Oxygen",mass:15.999,p:8,n:8,valence:6},
+ {Z:9,sym:"F",name:"Fluorine",mass:18.998,p:9,n:10,valence:7},{Z:10,sym:"Ne",name:"Neon",mass:20.180,p:10,n:10,valence:8},
+ {Z:11,sym:"Na",name:"Sodium",mass:22.990,p:11,n:12,valence:1},{Z:12,sym:"Mg",name:"Magnesium",mass:24.305,p:12,n:12,valence:2},
+ {Z:13,sym:"Al",name:"Aluminum",mass:26.982,p:13,n:14,valence:3},{Z:14,sym:"Si",name:"Silicon",mass:28.085,p:14,n:14,valence:4},
+ {Z:15,sym:"P",name:"Phosphorus",mass:30.974,p:15,n:16,valence:5},{Z:16,sym:"S",name:"Sulfur",mass:32.06,p:16,n:16,valence:6},
+ {Z:17,sym:"Cl",name:"Chlorine",mass:35.45,p:17,n:18,valence:7},{Z:18,sym:"Ar",name:"Argon",mass:39.948,p:18,n:22,valence:8},
+ {Z:19,sym:"K",name:"Potassium",mass:39.098,p:19,n:20,valence:1},{Z:20,sym:"Ca",name:"Calcium",mass:40.078,p:20,n:20,valence:2},
+ {Z:21,sym:"Sc",name:"Scandium",mass:44.956,p:21,n:24,valence:3},{Z:22,sym:"Ti",name:"Titanium",mass:47.867,p:22,n:26,valence:4},
+ {Z:23,sym:"V",name:"Vanadium",mass:50.942,p:23,n:28,valence:5},{Z:24,sym:"Cr",name:"Chromium",mass:51.996,p:24,n:28,valence:6},
+ {Z:25,sym:"Mn",name:"Manganese",mass:54.938,p:25,n:30,valence:7},{Z:26,sym:"Fe",name:"Iron",mass:55.845,p:26,n:30,valence:8},
+ {Z:27,sym:"Co",name:"Cobalt",mass:58.933,p:27,n:32,valence:2},{Z:28,sym:"Ni",name:"Nickel",mass:58.693,p:28,n:31,valence:2},
+ {Z:29,sym:"Cu",name:"Copper",mass:63.546,p:29,n:35,valence:1},{Z:30,sym:"Zn",name:"Zinc",mass:65.38,p:30,n:35,valence:2},
+ {Z:31,sym:"Ga",name:"Gallium",mass:69.723,p:31,n:39,valence:3},{Z:32,sym:"Ge",name:"Germanium",mass:72.630,p:32,n:41,valence:4},
+ {Z:33,sym:"As",name:"Arsenic",mass:74.922,p:33,n:42,valence:5},{Z:34,sym:"Se",name:"Selenium",mass:78.971,p:34,n:45,valence:6},
+ {Z:35,sym:"Br",name:"Bromine",mass:79.904,p:35,n:45,valence:7},{Z:36,sym:"Kr",name:"Krypton",mass:83.798,p:36,n:48,valence:8},
+ {Z:37,sym:"Rb",name:"Rubidium",mass:85.468,p:37,n:48,valence:1},{Z:38,sym:"Sr",name:"Strontium",mass:87.62,p:38,n:50,valence:2},
+ {Z:39,sym:"Y",name:"Yttrium",mass:88.906,p:39,n:50,valence:3},{Z:40,sym:"Zr",name:"Zirconium",mass:91.224,p:40,n:51,valence:4},
+ {Z:41,sym:"Nb",name:"Niobium",mass:92.906,p:41,n:52,valence:5},{Z:42,sym:"Mo",name:"Molybdenum",mass:95.95,p:42,n:54,valence:6},
+ {Z:43,sym:"Tc",name:"Technetium",mass:98,p:43,n:55,valence:7},{Z:44,sym:"Ru",name:"Ruthenium",mass:101.07,p:44,n:57,valence:8},
+ {Z:45,sym:"Rh",name:"Rhodium",mass:102.91,p:45,n:58,valence:3},{Z:46,sym:"Pd",name:"Palladium",mass:106.42,p:46,n:60,valence:2},
+ {Z:47,sym:"Ag",name:"Silver",mass:107.87,p:47,n:61,valence:1},{Z:48,sym:"Cd",name:"Cadmium",mass:112.41,p:48,n:64,valence:2},
+ {Z:49,sym:"In",name:"Indium",mass:114.82,p:49,n:66,valence:3},{Z:50,sym:"Sn",name:"Tin",mass:118.71,p:50,n:69,valence:4},
+ {Z:51,sym:"Sb",name:"Antimony",mass:121.76,p:51,n:71,valence:5},{Z:52,sym:"Te",name:"Tellurium",mass:127.60,p:52,n:76,valence:6},
+ {Z:53,sym:"I",name:"Iodine",mass:126.90,p:53,n:74,valence:7},{Z:54,sym:"Xe",name:"Xenon",mass:131.29,p:54,n:77,valence:8},
+ {Z:55,sym:"Cs",name:"Cesium",mass:132.91,p:55,n:78,valence:1},{Z:56,sym:"Ba",name:"Barium",mass:137.33,p:56,n:81,valence:2},
+ {Z:57,sym:"La",name:"Lanthanum",mass:138.91,p:57,n:82,valence:3},{Z:58,sym:"Ce",name:"Cerium",mass:140.12,p:58,n:82,valence:4},
+ {Z:59,sym:"Pr",name:"Praseodymium",mass:140.91,p:59,n:82,valence:3},{Z:60,sym:"Nd",name:"Neodymium",mass:144.24,p:60,n:84,valence:3},
+ {Z:61,sym:"Pm",name:"Promethium",mass:145,p:61,n:84,valence:3},{Z:62,sym:"Sm",name:"Samarium",mass:150.36,p:62,n:88,valence:3},
+ {Z:63,sym:"Eu",name:"Europium",mass:151.96,p:63,n:89,valence:2},{Z:64,sym:"Gd",name:"Gadolinium",mass:157.25,p:64,n:93,valence:3},
+ {Z:65,sym:"Tb",name:"Terbium",mass:158.93,p:65,n:94,valence:3},{Z:66,sym:"Dy",name:"Dysprosium",mass:162.50,p:66,n:97,valence:3},
+ {Z:67,sym:"Ho",name:"Holmium",mass:164.93,p:67,n:98,valence:3},{Z:68,sym:"Er",name:"Erbium",mass:167.26,p:68,n:99,valence:3},
+ {Z:69,sym:"Tm",name:"Thulium",mass:168.93,p:69,n:100,valence:3},{Z:70,sym:"Yb",name:"Ytterbium",mass:173.05,p:70,n:103,valence:2},
+ {Z:71,sym:"Lu",name:"Lutetium",mass:174.97,p:71,n:104,valence:3},{Z:72,sym:"Hf",name:"Hafnium",mass:178.49,p:72,n:106,valence:4},
+ {Z:73,sym:"Ta",name:"Tantalum",mass:180.95,p:73,n:108,valence:5},{Z:74,sym:"W",name:"Tungsten",mass:183.84,p:74,n:110,valence:6},
+ {Z:75,sym:"Re",name:"Rhenium",mass:186.21,p:75,n:111,valence:7},{Z:76,sym:"Os",name:"Osmium",mass:190.23,p:76,n:114,valence:8},
+ {Z:77,sym:"Ir",name:"Iridium",mass:192.22,p:77,n:115,valence:4},{Z:78,sym:"Pt",name:"Platinum",mass:195.08,p:78,n:117,valence:4},
+ {Z:79,sym:"Au",name:"Gold",mass:196.97,p:79,n:118,valence:1},{Z:80,sym:"Hg",name:"Mercury",mass:200.59,p:80,n:121,valence:2},
+ {Z:81,sym:"Tl",name:"Thallium",mass:204.38,p:81,n:123,valence:3},{Z:82,sym:"Pb",name:"Lead",mass:207.2,p:82,n:125,valence:4},
+ {Z:83,sym:"Bi",name:"Bismuth",mass:208.98,p:83,n:126,valence:5},{Z:84,sym:"Po",name:"Polonium",mass:209,p:84,n:125,valence:6},
+ {Z:85,sym:"At",name:"Astatine",mass:210,p:85,n:125,valence:7},{Z:86,sym:"Rn",name:"Radon",mass:222,p:86,n:136,valence:8},
+ {Z:87,sym:"Fr",name:"Francium",mass:223,p:87,n:136,valence:1},{Z:88,sym:"Ra",name:"Radium",mass:226,p:88,n:138,valence:2},
+ {Z:89,sym:"Ac",name:"Actinium",mass:227,p:89,n:138,valence:3},{Z:90,sym:"Th",name:"Thorium",mass:232.04,p:90,n:142,valence:4},
+ {Z:91,sym:"Pa",name:"Protactinium",mass:231.04,p:91,n:140,valence:5},{Z:92,sym:"U",name:"Uranium",mass:238.03,p:92,n:146,valence:6},
+ {Z:93,sym:"Np",name:"Neptunium",mass:237,p:93,n:144,valence:5},{Z:94,sym:"Pu",name:"Plutonium",mass:244,p:94,n:150,valence:4},
+ {Z:95,sym:"Am",name:"Americium",mass:243,p:95,n:148,valence:3},{Z:96,sym:"Cm",name:"Curium",mass:247,p:96,n:151,valence:3},
+ {Z:97,sym:"Bk",name:"Berkelium",mass:247,p:97,n:150,valence:3},{Z:98,sym:"Cf",name:"Californium",mass:251,p:98,n:153,valence:3},
+ {Z:99,sym:"Es",name:"Einsteinium",mass:252,p:99,n:153,valence:3},{Z:100,sym:"Fm",name:"Fermium",mass:257,p:100,n:157,valence:3},
+ {Z:101,sym:"Md",name:"Mendelevium",mass:258,p:101,n:157,valence:3},{Z:102,sym:"No",name:"Nobelium",mass:259,p:102,n:157,valence:2},
+ {Z:103,sym:"Lr",name:"Lawrencium",mass:266,p:103,n:163,valence:3},{Z:104,sym:"Rf",name:"Rutherfordium",mass:267,p:104,n:163,valence:4},
+ {Z:105,sym:"Db",name:"Dubnium",mass:268,p:105,n:163,valence:5},{Z:106,sym:"Sg",name:"Seaborgium",mass:269,p:106,n:163,valence:6},
+ {Z:107,sym:"Bh",name:"Bohrium",mass:270,p:107,n:163,valence:7},{Z:108,sym:"Hs",name:"Hassium",mass:277,p:108,n:169,valence:8},
+ {Z:109,sym:"Mt",name:"Meitnerium",mass:278,p:109,n:169,valence:3},{Z:110,sym:"Ds",name:"Darmstadtium",mass:281,p:110,n:171,valence:2},
+ {Z:111,sym:"Rg",name:"Roentgenium",mass:282,p:111,n:171,valence:1},{Z:112,sym:"Cn",name:"Copernicium",mass:285,p:112,n:173,valence:2},
+ {Z:113,sym:"Nh",name:"Nihonium",mass:286,p:113,n:173,valence:3},{Z:114,sym:"Fl",name:"Flerovium",mass:289,p:114,n:175,valence:4},
+ {Z:115,sym:"Mc",name:"Moscovium",mass:290,p:115,n:175,valence:5},{Z:116,sym:"Lv",name:"Livermorium",mass:293,p:116,n:177,valence:6},
+ {Z:117,sym:"Ts",name:"Tennessine",mass:294,p:117,n:177,valence:7},{Z:118,sym:"Og",name:"Oganesson",mass:294,p:118,n:176,valence:8}
+];
+
+const scene = document.getElementById("scene");
+const select = document.getElementById("elementSelect");
+const info = document.getElementById("info");
+const addBtn = document.getElementById("addAtom");
+const removeBtn = document.getElementById("removeAtom");
+const infoBtn = document.getElementById("infoBtn");
+
+let atoms = [];
+let bonds = [];
+
+/* ===== CONSTANTS ===== */
+const ATOM_RADIUS = 70;
+const ELECTRON_RADIUS = 7;
+const VALENCE_RADIUS = 55; 
+
+/* ===== INITIALIZE DROPDOWN ===== */
+elements.forEach((e, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = `${e.sym} - ${e.name}`;
+    select.appendChild(opt);
+});
+
+/* ===== CREATE ATOM ===== */
+function createAtom(element, x, y) {
+    const atomDiv = document.createElement("div");
+    atomDiv.className = "atom";
+    atomDiv.style.left = (x || Math.random() * (window.innerWidth - 200) + 50) + "px";
+    atomDiv.style.top = (y || Math.random() * (window.innerHeight - 250) + 50) + "px";
+
+    atomDiv.innerHTML = `
+        <div class="shell"></div>
+        <div class="nucleus">${element.sym}</div>
+    `;
+
+    // Store element data on the DOM object for retrieval
+    atomDiv.dataset.elementData = JSON.stringify(element);
+
+    const step = (2 * Math.PI) / element.valence;
+    for (let i = 0; i < element.valence; i++) {
+        const e = document.createElement("div");
+        e.className = "electron";
+        const angle = i * step;
+        const centerX = ATOM_RADIUS;
+        const centerY = ATOM_RADIUS;
+        e.style.left = (centerX + VALENCE_RADIUS * Math.cos(angle) - ELECTRON_RADIUS) + "px";
+        e.style.top  = (centerY + VALENCE_RADIUS * Math.sin(angle) - ELECTRON_RADIUS) + "px";
+        atomDiv.appendChild(e);
+    }
+
+    // Interaction: Click to show info
+    atomDiv.addEventListener('mousedown', () => {
+        updateInfo(element);
+    });
+
+    scene.appendChild(atomDiv);
+    atoms.push(atomDiv);
+    enableDrag(atomDiv);
+    updateBonds();
+}
+
+/* ===== COORDINATE HELPERS ===== */
+function getElectronCoords(atom) {
+    const sRect = scene.getBoundingClientRect();
+    return [...atom.querySelectorAll(".electron")].map(e => {
+        const r = e.getBoundingClientRect();
+        return { 
+            x: r.left - sRect.left + ELECTRON_RADIUS, 
+            y: r.top - sRect.top + ELECTRON_RADIUS 
+        };
+    });
+}
+
+/* ===== BOND LOGIC ===== */
+function updateBonds() {
+    bonds.forEach(b => b.remove());
+    bonds = [];
+
+    for (let i = 0; i < atoms.length; i++) {
+        for (let j = i + 1; j < atoms.length; j++) {
+            const e1 = getElectronCoords(atoms[i]);
+            const e2 = getElectronCoords(atoms[j]);
+            
+            let minD = Infinity;
+            let pair = null;
+
+            e1.forEach(p1 => {
+                e2.forEach(p2 => {
+                    const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                    if (d < minD) {
+                        minD = d;
+                        pair = [p1, p2];
+                    }
+                });
+            });
+
+            // If electrons are close enough, draw a covalent bond
+            if (minD < 80) {
+                const b = document.createElement("div");
+                b.className = "bond";
+                const dx = pair[1].x - pair[0].x;
+                const dy = pair[1].y - pair[0].y;
+                b.style.width = Math.hypot(dx, dy) + "px";
+                b.style.left = pair[0].x + "px";
+                b.style.top = pair[0].y + "px";
+                b.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`;
+                scene.appendChild(b);
+                bonds.push(b);
+            }
+        }
+    }
+}
+
+/* ===== DRAG SYSTEM ===== */
+let activeDrag = null;
+function enableDrag(el) {
+    el.onmousedown = e => {
+        if(e.target.className === 'atom' || e.target.parentNode.className === 'atom'){
+            activeDrag = { el, x: e.offsetX, y: e.offsetY };
+        }
+    };
+}
+
+document.onmousemove = e => {
+    if (!activeDrag) return;
+    const x = e.clientX - activeDrag.x;
+    const y = e.clientY - activeDrag.y;
+    activeDrag.el.style.left = x + "px";
+    activeDrag.el.style.top = y + "px";
+    updateBonds();
+};
+
+document.onmouseup = () => activeDrag = null;
+
+/* ===== UI UPDATES ===== */
+function updateInfo(e) {
+    info.innerHTML = `
+        <h3>${e.name}</h3>
+        <table>
+            <tr><td>Symbol</td><td>${e.sym}</td></tr>
+            <tr><td>Atomic Number</td><td>${e.Z}</td></tr>
+            <tr><td>Atomic Mass</td><td>${e.mass} u</td></tr>
+            <tr><td>Protons</td><td>${e.p}</td></tr>
+            <tr><td>Neutrons</td><td>${e.n}</td></tr>
+            <tr><td>Valence e-</td><td>${e.valence}</td></tr>
+        </table>
+        <p style="font-size: 0.8rem; color: #6b7280; margin-top: 15px;">
+            * Move atoms close together to form covalent bonds.
+        </p>`;
+}
+
+/* ===== BUTTON EVENTS ===== */
+addBtn.onclick = () => {
+    const e = elements[select.value];
+    createAtom(e);
+};
+
+removeBtn.onclick = () => {
+    if (atoms.length === 0) return;
+    atoms.pop().remove();
+    updateBonds();
+};
+
+infoBtn.onclick = () => {
+    info.style.display = (info.style.display === "block") ? "none" : "block";
+};
+
+select.onchange = () => updateInfo(elements[select.value]);
+
+/* ===== INIT ===== */
+// Initialize with default element info displayed
+updateInfo(elements[0]);
+
+</script>
+</body>
+</html>
